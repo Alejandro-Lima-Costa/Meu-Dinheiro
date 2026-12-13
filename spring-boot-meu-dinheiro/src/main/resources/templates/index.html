@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Meu Dinheiro - Gestão Financeira Inteligente</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+        .bg-slate-850 { background-color: #151e31; }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-start p-0 md:py-6 md:px-4">
+
+<!-- Biometric / PIN Lock Screen -->
+<div th:if="${security.locked}" class="fixed inset-0 z-50 flex flex-col items-center justify-between bg-slate-950 text-white p-6 max-w-md mx-auto">
+    <div class="pt-12 text-center">
+        <div class="w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto mb-4">
+            <i data-lucide="shield" class="w-8 h-8"></i>
+        </div>
+        <h1 class="text-xl font-bold tracking-tight">Meu Dinheiro Protegido</h1>
+        <p class="text-xs text-slate-400 mt-1">Autenticação de Segurança Biométrica</p>
+    </div>
+
+    <form method="post" action="/security/lock" class="flex flex-col items-center gap-4">
+        <input type="hidden" name="locked" value="false" />
+        <button type="submit" class="flex items-center gap-2 px-6 py-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold shadow-lg transition-all cursor-pointer">
+            <i data-lucide="fingerprint" class="w-5 h-5"></i>
+            Desbloquear com Biometria / PIN
+        </button>
+    </form>
+
+    <p class="text-[11px] text-slate-500 pb-6">Criptografia AES-256 · Spring Boot Security</p>
+</div>
+
+<!-- App Frame Container -->
+<div id="appFrame" class="w-full max-w-md bg-slate-900 border border-slate-800 md:rounded-[40px] md:shadow-2xl md:shadow-black/80 overflow-hidden min-h-screen md:min-h-[844px] flex flex-col justify-between transition-all duration-300">
+    <div>
+        <!-- Smartphone Status Bar -->
+        <div id="phoneStatusBar" class="px-6 pt-3 pb-1 flex items-center justify-between text-xs text-slate-400 select-none">
+            <span class="font-semibold text-white font-mono text-[11px]">09:41</span>
+            <div class="w-20 h-4 bg-slate-950 rounded-full mx-auto hidden sm:block"></div>
+            <div class="flex items-center gap-1.5 text-slate-300">
+                <i data-lucide="wifi" class="w-3.5 h-3.5"></i>
+                <i data-lucide="battery" class="w-4 h-4 text-emerald-400"></i>
+            </div>
+        </div>
+
+        <!-- Global Header -->
+        <header class="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 font-extrabold text-sm shadow-md shadow-emerald-500/20">
+                    MD
+                </div>
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-sm font-bold text-white tracking-tight">Meu Dinheiro</span>
+                        <span class="text-[10px] text-emerald-400 font-mono">Spring Boot</span>
+                    </div>
+                    <p class="text-[10px] text-slate-400">Open Finance Brasil</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+                <button type="button" onclick="toggleFrameMode()" title="Alternar modo Smartphone ou Tela Cheia"
+                        class="w-9 h-9 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 flex items-center justify-center border border-slate-700/60 cursor-pointer">
+                    <i data-lucide="monitor" class="w-4 h-4"></i>
+                </button>
+
+                <form method="post" action="/security/privacy" class="inline">
+                    <input type="hidden" name="tab" th:value="${activeTab}" />
+                    <button type="submit" title="Ocultar / Mostrar Saldos"
+                            th:classappend="${security.privacyMode} ? 'bg-amber-500/10 border-amber-500/30 text-amber-400' : 'bg-slate-800/80 border-slate-700/60 text-slate-300'"
+                            class="w-9 h-9 rounded-xl flex items-center justify-center border cursor-pointer">
+                        <i th:attr="data-lucide=${security.privacyMode ? 'eye-off' : 'eye'}" class="w-4 h-4"></i>
+                    </button>
+                </form>
+
+                <button type="button" onclick="openModal('securityModal')" title="Central de Segurança"
+                        class="w-9 h-9 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-emerald-400 flex items-center justify-center border border-slate-700/60 cursor-pointer">
+                    <i data-lucide="shield" class="w-4 h-4"></i>
+                </button>
+
+                <a href="/?tab=budgets" title="Alertas de Metas"
+                   class="relative w-9 h-9 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 flex items-center justify-center border border-slate-700/60">
+                    <i data-lucide="bell" class="w-4 h-4"></i>
+                    <span th:if="${!alerts.isEmpty()}" th:text="${alerts.size()}"
+                          class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-[10px] font-bold text-white flex items-center justify-center"></span>
+                </a>
+            </div>
+        </header>
+
+        <!-- Toast Flash Message -->
+        <div th:if="${toast}" class="mx-4 my-2 p-3 bg-emerald-500/95 text-slate-950 font-semibold text-xs rounded-xl shadow-lg flex items-center gap-2">
+            <i data-lucide="check" class="w-4 h-4 shrink-0"></i>
+            <span th:text="${toast}"></span>
+        </div>
+
+        <!-- MAIN TAB CONTENT -->
+        <main class="p-4 space-y-4 pb-20">
+
+            <!-- ================= TAB: DASHBOARD ================= -->
+            <section th:if="${activeTab == 'dashboard'}" class="space-y-4">
+                <!-- Master Consolidated Card -->
+                <div class="p-5 bg-gradient-to-br from-slate-900 via-slate-850 to-slate-900 rounded-3xl border border-slate-800 shadow-xl">
+                    <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                        <div class="flex items-center gap-1.5">
+                            <i data-lucide="wallet" class="w-4 h-4 text-emerald-400"></i>
+                            <span class="font-semibold uppercase tracking-wider text-slate-300">Patrimônio Líquido Disponível</span>
+                        </div>
+                        <span class="font-mono text-[11px]" th:text="${currentMonth + '/' + currentYear}"></span>
+                    </div>
+
+                    <h1 class="text-3xl font-extrabold font-mono text-white tracking-tight mt-1"
+                        th:text="${financeService.formatCurrency(totalBankBalance, security.privacyMode)}">R$ 0,00</h1>
+
+                    <div class="mt-3 pt-3 border-t border-slate-800/80 text-xs">
+                        <span th:if="${comparison.reduced}" class="text-emerald-400 font-medium">
+                            Despesas <span th:text="${#numbers.formatDecimal(T(java.lang.Math).abs(comparison.percentageChange), 1, 1)}"></span>% menores que o mês anterior
+                        </span>
+                        <span th:unless="${comparison.reduced}" class="text-rose-400 font-medium">
+                            Despesas +<span th:text="${comparison.percentageChange}"></span>% em relação ao mês anterior
+                        </span>
+                    </div>
+
+                    <!-- 3 Metric Pills -->
+                    <div class="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-slate-800/80">
+                        <button type="button" onclick="openModal('incomeModal')"
+                                class="bg-slate-800/60 hover:bg-slate-800 p-2 rounded-xl border border-slate-700/40 text-left cursor-pointer">
+                            <span class="text-[10px] text-slate-400 flex items-center justify-between">
+                                <span>Receitas</span>
+                                <span class="text-[9px] text-emerald-400 font-semibold">+ Renda</span>
+                            </span>
+                            <p class="text-xs font-bold font-mono text-emerald-400 mt-1 truncate"
+                               th:text="${financeService.formatCurrency(summary.totalIncome, security.privacyMode)}"></p>
+                        </button>
+
+                        <div class="bg-slate-800/60 p-2 rounded-xl border border-slate-700/40">
+                            <span class="text-[10px] text-slate-400">Despesas</span>
+                            <p class="text-xs font-bold font-mono text-rose-400 mt-1 truncate"
+                               th:text="${financeService.formatCurrency(summary.totalExpenses, security.privacyMode)}"></p>
+                        </div>
+
+                        <div class="bg-slate-800/60 p-2 rounded-xl border border-slate-700/40">
+                            <span class="text-[10px] text-slate-400">Faturas</span>
+                            <p class="text-xs font-bold font-mono text-indigo-300 mt-1 truncate"
+                               th:text="${financeService.formatCurrency(summary.creditCardTotal, security.privacyMode)}"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Actions -->
+                <div class="grid grid-cols-4 gap-2">
+                    <button type="button" onclick="openModal('expenseModal')"
+                            class="flex flex-col items-center justify-center p-3 rounded-2xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-bold border border-rose-500/40 cursor-pointer">
+                        <i data-lucide="plus" class="w-5 h-5 mb-1 text-rose-400"></i>
+                        <span class="text-[11px]">+ Gasto</span>
+                    </button>
+
+                    <button type="button" onclick="openModal('incomeModal')"
+                            class="flex flex-col items-center justify-center p-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold cursor-pointer">
+                        <i data-lucide="coins" class="w-5 h-5 mb-1"></i>
+                        <span class="text-[11px]">+ Renda</span>
+                    </button>
+
+                    <form method="post" action="/sync" class="contents">
+                        <input type="hidden" name="tab" value="dashboard" />
+                        <button type="submit"
+                                class="flex flex-col items-center justify-center p-3 rounded-2xl bg-slate-850 hover:bg-slate-800 text-white font-medium border border-slate-700/80 cursor-pointer">
+                            <i data-lucide="refresh-cw" class="w-5 h-5 mb-1 text-blue-400"></i>
+                            <span class="text-[11px]">Sincronizar</span>
+                        </button>
+                    </form>
+
+                    <a href="/api/reports/pdf"
+                       class="flex flex-col items-center justify-center p-3 rounded-2xl bg-slate-850 hover:bg-slate-800 text-white font-medium border border-slate-700/80">
+                        <i data-lucide="file-down" class="w-5 h-5 mb-1 text-indigo-400"></i>
+                        <span class="text-[11px]">PDF</span>
+                    </a>
+                </div>
+
+                <!-- Monthly Incomes & Salaries -->
+                <div class="p-4 bg-slate-900 border border-slate-800 rounded-2xl">
+                    <div class="flex items-center justify-between mb-3">
+                        <div>
+                            <h3 class="text-sm font-bold text-white">Rendas Mensais & Salários</h3>
+                            <p class="text-[10px] text-slate-400">
+                                Total do mês: <span th:text="${financeService.formatCurrency(summary.totalIncome, security.privacyMode)}"></span>
+                            </p>
+                        </div>
+                        <button type="button" onclick="openModal('incomeModal')"
+                                class="px-2.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer">
+                            + Renda
+                        </button>
+                    </div>
+
+                    <div th:if="${monthlyIncomes.isEmpty()}" class="p-4 rounded-xl bg-slate-800/30 border border-dashed border-slate-700/60 text-center">
+                        <p class="text-xs font-semibold text-slate-300">Nenhuma renda cadastrada neste mês</p>
+                        <p class="text-[11px] text-slate-400 mt-1">Adicione seu salário ou rendas extras para calcular sua taxa de poupança.</p>
+                    </div>
+
+                    <div th:unless="${monthlyIncomes.isEmpty()}" class="space-y-2">
+                        <div th:each="inc : ${monthlyIncomes}" class="p-3 rounded-xl bg-slate-800/50 border border-slate-700/50 flex items-center justify-between">
+                            <div>
+                                <p class="text-xs font-bold text-white" th:text="${inc.description}"></p>
+                                <p class="text-[10px] text-slate-400" th:text="${inc.category.label + ' · ' + inc.date}"></p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-mono font-bold text-emerald-400"
+                                      th:text="'+ ' + ${financeService.formatCurrency(inc.amount, security.privacyMode)}"></span>
+                                <form method="post" th:action="@{'/transactions/delete/' + ${inc.id}}">
+                                    <button type="submit" title="Excluir renda" class="w-7 h-7 rounded-lg hover:bg-rose-500/20 text-slate-500 hover:text-rose-400 flex items-center justify-center cursor-pointer">
+                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Transactions -->
+                <div class="p-4 bg-slate-900 border border-slate-800 rounded-2xl">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm font-bold text-white">Transações Recentes</h3>
+                        <span class="text-xs text-slate-400" th:text="${transactions.size() + ' lançamentos'}"></span>
+                    </div>
+
+                    <div th:if="${transactions.isEmpty()}" class="text-center py-8 px-4 bg-slate-800/30 rounded-xl border border-dashed border-slate-700/60">
+                        <p class="text-xs font-bold text-white">Nenhum gasto ou receita registrado</p>
+                        <p class="text-[11px] text-slate-400 mt-1">O aplicativo inicia zerado e pronto para o seu controle real.</p>
+                    </div>
+
+                    <div th:unless="${transactions.isEmpty()}" class="space-y-2 max-h-80 overflow-y-auto">
+                        <div th:each="tx : ${transactions}" class="flex items-center justify-between p-3 rounded-xl bg-slate-800/40 border border-slate-700/40">
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-semibold text-white truncate" th:text="${tx.description}"></p>
+                                <p class="text-[11px] text-slate-400" th:text="${tx.category.label + ' · ' + tx.date + ' · ' + tx.paymentMethod.label}"></p>
+                            </div>
+                            <div class="flex items-center gap-2 ml-2">
+                                <span th:classappend="${tx.type.name() == 'INCOME'} ? 'text-emerald-400' : 'text-slate-100'"
+                                      class="text-xs font-mono font-bold"
+                                      th:text="${(tx.type.name() == 'INCOME' ? '+ ' : '- ') + financeService.formatCurrency(tx.amount, security.privacyMode)}"></span>
+                                <form method="post" th:action="@{'/transactions/delete/' + ${tx.id}}">
+                                    <button type="submit" title="Excluir lançamento" class="w-7 h-7 rounded-lg hover:bg-rose-500/20 text-slate-500 hover:text-rose-400 flex items-center justify-center cursor-pointer">
+                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= TAB: CHARTS ================= -->
+            <section th:if="${activeTab == 'charts'}" class="space-y-4">
+                <div class="p-4 bg-slate-900 border border-slate-800 rounded-2xl">
+                    <h3 class="text-sm font-bold text-white mb-1">Distribuição por Categoria</h3>
+                    <p class="text-xs text-slate-400 mb-4">
+                        Gasto total: <span th:text="${financeService.formatCurrency(summary.totalExpenses, security.privacyMode)}"></span>
+                    </p>
+
+                    <div th:if="${categories.isEmpty()}" class="py-8 text-center text-xs text-slate-400">
+                        Nenhuma despesa registrada no período para exibir no gráfico.
+                    </div>
+
+                    <div th:unless="${categories.isEmpty()}" class="space-y-2">
+                        <div th:each="cat : ${categories}" class="p-2.5 rounded-xl bg-slate-800/50">
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="font-semibold text-white flex items-center gap-2">
+                                    <span class="w-2.5 h-2.5 rounded-full" th:style="'background-color:' + ${cat.color}"></span>
+                                    <span th:text="${cat.label}"></span>
+                                </span>
+                                <span class="font-mono text-slate-200"
+                                      th:text="${financeService.formatCurrency(cat.total, security.privacyMode) + ' (' + cat.percentage + '%)'}"></span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full rounded-full" th:style="'width:' + ${cat.percentage} + '%; background-color:' + ${cat.color}"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-4 bg-slate-900 border border-slate-800 rounded-2xl">
+                    <h3 class="text-sm font-bold text-white mb-3">Fluxo de Caixa Mensal</h3>
+                    <div class="space-y-3 text-xs">
+                        <div class="flex justify-between">
+                            <span class="text-slate-300">Receitas (Entradas)</span>
+                            <span class="font-mono font-bold text-emerald-400" th:text="${financeService.formatCurrency(summary.totalIncome, security.privacyMode)}"></span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-300">Despesas (Saídas)</span>
+                            <span class="font-mono font-bold text-rose-400" th:text="${financeService.formatCurrency(summary.totalExpenses, security.privacyMode)}"></span>
+                        </div>
+                        <div class="p-3 bg-slate-800/60 rounded-xl flex justify-between">
+                            <span class="text-slate-300">Taxa de Poupança</span>
+                            <span class="font-mono font-bold text-emerald-400" th:text="${summary.savingsRate + '%'}"></span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= TAB: BANKS & CARDS ================= -->
+            <section th:if="${activeTab == 'banks'}" class="space-y-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-base font-bold text-white">Bancos & Cartões (Open Finance)</h2>
+                    <button type="button" onclick="openModal('bankModal')"
+                            class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer">
+                        + Conectar
+                    </button>
+                </div>
+
+                <!-- Accounts List -->
+                <div class="p-4 bg-slate-900 border border-slate-800 rounded-2xl space-y-2.5">
+                    <h3 class="text-sm font-bold text-white">Contas Bancárias</h3>
+                    <div th:if="${accounts.isEmpty()}" class="p-4 rounded-xl bg-slate-800/30 border border-dashed border-slate-700/60 text-center text-xs text-slate-400">
+                        Nenhuma conta bancária conectada.
+                    </div>
+                    <div th:each="acc : ${accounts}" class="p-3 rounded-xl bg-slate-800/50 border border-slate-700/50 flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-bold text-white" th:text="${acc.institution + ' - ' + acc.name}"></p>
+                            <p class="text-[10px] text-slate-400" th:text="${acc.accountNumberMasked + ' · ' + acc.lastSyncTime}"></p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-mono font-bold text-emerald-400"
+                                  th:text="${financeService.formatCurrency(acc.balance, security.privacyMode)}"></span>
+                            <form method="post" th:action="@{'/accounts/delete/' + ${acc.id}}">
+                                <button type="submit" title="Excluir conta" class="w-7 h-7 rounded-lg hover:bg-rose-500/20 text-slate-500 hover:text-rose-400 flex items-center justify-center cursor-pointer">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Credit Cards List -->
+                <div class="p-4 bg-slate-900 border border-slate-800 rounded-2xl space-y-2.5">
+                    <h3 class="text-sm font-bold text-white">Cartões de Crédito</h3>
+                    <div th:if="${cards.isEmpty()}" class="p-4 rounded-xl bg-slate-800/30 border border-dashed border-slate-700/60 text-center text-xs text-slate-400">
+                        Nenhum cartão de crédito cadastrado.
+                    </div>
+                    <div th:each="card : ${cards}" class="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/60 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm font-bold text-white" th:text="${card.name}"></p>
+                                <p class="text-[10px] text-slate-400" th:text="${card.brand + ' · Final ' + card.lastFourDigits + ' · Venc. dia ' + card.dueDay}"></p>
+                            </div>
+                            <form method="post" th:action="@{'/cards/delete/' + ${card.id}}">
+                                <button type="submit" title="Excluir cartão" class="w-8 h-8 rounded-lg hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 flex items-center justify-center cursor-pointer">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </form>
+                        </div>
+                        <div class="flex justify-between text-xs pt-2 border-t border-slate-700/50">
+                            <span class="text-slate-400">Fatura: <strong class="text-rose-400 font-mono" th:text="${financeService.formatCurrency(card.currentInvoice, security.privacyMode)}"></strong></span>
+                            <span class="text-slate-400">Disponível: <strong class="text-emerald-400 font-mono" th:text="${financeService.formatCurrency(card.availableLimit, security.privacyMode)}"></strong></span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= TAB: BUDGETS & ALERTS ================= -->
+            <section th:if="${activeTab == 'budgets'}" class="space-y-4">
+                <!-- Alerts -->
+                <div class="p-4 bg-slate-900 border border-slate-800 rounded-2xl">
+                    <h3 class="text-sm font-bold text-white mb-2">Alertas em Tempo Real</h3>
+                    <div th:if="${alerts.isEmpty()}" class="p-4 rounded-xl bg-slate-800/40 text-center text-xs text-slate-300">
+                        Todas as metas estão sob controle!
+                    </div>
+                    <div th:each="al : ${alerts}" class="p-3 rounded-xl mb-2 border"
+                         th:classappend="${al.type == 'danger'} ? 'bg-rose-500/10 border-rose-500/30 text-rose-200' : 'bg-amber-500/10 border-amber-500/30 text-amber-200'">
+                        <p class="text-xs font-bold" th:text="${al.categoryLabel + ' (' + al.percentage + '%)'}"></p>
+                        <p class="text-xs mt-0.5" th:text="${al.message}"></p>
+                    </div>
+                </div>
+
+                <!-- Category Goals -->
+                <div class="p-4 bg-slate-900 border border-slate-800 rounded-2xl">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm font-bold text-white">Detalhamento por Categoria</h3>
+                        <span class="text-xs text-slate-400" th:text="${budgetStatuses.size() + ' metas ativas'}"></span>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div th:each="item : ${budgetStatuses}" class="p-3.5 rounded-xl bg-slate-800/50 border border-slate-700/50">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <h4 class="text-xs font-bold text-white" th:text="${item.goal.category.label}"></h4>
+                                    <p class="text-[10px] text-slate-400" th:text="'Alerta com ' + ${item.goal.alertThreshold} + '%'"></p>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <div class="text-right">
+                                        <p class="text-xs font-mono font-bold text-white" th:text="${financeService.formatCurrency(item.spent, security.privacyMode)}"></p>
+                                        <p class="text-[10px] text-slate-400 font-mono" th:text="'de ' + ${financeService.formatCurrency(item.goal.monthlyLimit, security.privacyMode)}"></p>
+                                    </div>
+                                    <button type="button"
+                                            th:data-id="${item.goal.id}"
+                                            th:data-cat="${item.goal.category.name()}"
+                                            th:data-label="${item.goal.category.label}"
+                                            th:data-limit="${item.goal.monthlyLimit}"
+                                            th:data-threshold="${item.goal.alertThreshold}"
+                                            onclick="openEditGoalModal(this)"
+                                            title="Editar meta"
+                                            class="w-7 h-7 rounded-lg hover:bg-slate-700 flex items-center justify-center text-slate-300 cursor-pointer">
+                                        <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                    <form method="post" th:action="@{'/goals/delete/' + ${item.goal.id}}">
+                                        <button type="submit" title="Excluir meta" class="w-7 h-7 rounded-lg hover:bg-rose-500/20 text-slate-500 hover:text-rose-400 flex items-center justify-center cursor-pointer">
+                                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden mt-2">
+                                <div class="h-full rounded-full"
+                                     th:classappend="${item.status == 'danger'} ? 'bg-rose-500' : (${item.status == 'warning'} ? 'bg-amber-500' : 'bg-emerald-500')"
+                                     th:style="'width:' + ${T(java.lang.Math).min(100.0, item.percentage)} + '%'"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= TAB: REPORTS ================= -->
+            <section th:if="${activeTab == 'reports'}" class="space-y-4">
+                <div class="p-5 bg-slate-900 border border-slate-800 rounded-2xl text-center space-y-3">
+                    <i data-lucide="file-text" class="w-10 h-10 text-emerald-400 mx-auto"></i>
+                    <h2 class="text-base font-bold text-white">Relatório Mensal Consolidado</h2>
+                    <p class="text-xs text-slate-400">
+                        Documento gerado no servidor Spring Boot via OpenPDF contendo balanço patrimonial, distribuição por categoria, metas e extrato analítico.
+                    </p>
+                    <a th:href="@{'/api/reports/pdf?month=' + ${currentMonth} + '&year=' + ${currentYear}}"
+                       class="w-full h-12 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 shadow-lg">
+                        <i data-lucide="file-down" class="w-5 h-5"></i>
+                        Baixar Relatório em PDF
+                    </a>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Bottom Tab Bar -->
+    <nav class="sticky bottom-0 z-40 w-full bg-slate-900/95 backdrop-blur-md border-t border-slate-800/90 py-2 px-3">
+        <div class="max-w-md mx-auto grid grid-cols-5 items-center text-center">
+            <a href="/?tab=dashboard" th:classappend="${activeTab == 'dashboard'} ? 'text-emerald-400 font-bold' : 'text-slate-400'" class="flex flex-col items-center py-1 text-[10px]">
+                <i data-lucide="home" class="w-5 h-5 mb-0.5"></i>Início
+            </a>
+            <a href="/?tab=charts" th:classappend="${activeTab == 'charts'} ? 'text-emerald-400 font-bold' : 'text-slate-400'" class="flex flex-col items-center py-1 text-[10px]">
+                <i data-lucide="pie-chart" class="w-5 h-5 mb-0.5"></i>Gráficos
+            </a>
+            <a href="/?tab=banks" th:classappend="${activeTab == 'banks'} ? 'text-emerald-400 font-bold' : 'text-slate-400'" class="flex flex-col items-center py-1 text-[10px]">
+                <i data-lucide="building-2" class="w-5 h-5 mb-0.5"></i>Bancos
+            </a>
+            <a href="/?tab=budgets" th:classappend="${activeTab == 'budgets'} ? 'text-emerald-400 font-bold' : 'text-slate-400'" class="flex flex-col items-center py-1 text-[10px]">
+                <i data-lucide="target" class="w-5 h-5 mb-0.5"></i>Metas
+            </a>
+            <a href="/?tab=reports" th:classappend="${activeTab == 'reports'} ? 'text-emerald-400 font-bold' : 'text-slate-400'" class="flex flex-col items-center py-1 text-[10px]">
+                <i data-lucide="file-text" class="w-5 h-5 mb-0.5"></i>Relatórios
+            </a>
+        </div>
+    </nav>
+</div>
+
+<!-- ================= MODALS ================= -->
+<!-- Expense Modal -->
+<div id="expenseModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+        <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+            <h2 class="text-base font-bold text-white">Novo Gasto</h2>
+            <button type="button" onclick="closeModal('expenseModal')" class="text-slate-400 hover:text-white cursor-pointer">&times;</button>
+        </div>
+        <form method="post" action="/transactions/add" class="space-y-3">
+            <input type="hidden" name="type" value="EXPENSE" />
+            <input type="text" name="amount" required placeholder="Valor (ex: 120,50)" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-white font-mono" />
+            <input type="text" name="description" required placeholder="Descrição do gasto" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white text-sm" />
+            <select name="category" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white text-sm">
+                <option th:each="c : ${allCategories}" th:if="${!c.incomeCategory}" th:value="${c.name()}" th:text="${c.label}"></option>
+            </select>
+            <select name="paymentMethod" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white text-sm">
+                <option value="PIX">Pix Instantâneo</option>
+                <option value="CREDIT_CARD">Cartão de Crédito</option>
+                <option value="DEBIT">Débito em Conta</option>
+                <option value="BOLETO">Boleto Bancário</option>
+            </select>
+            <select name="accountId" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white text-sm">
+                <option value="carteira-padrao">Carteira / Dinheiro</option>
+                <option th:each="acc : ${accounts}" th:value="${acc.id}" th:text="${acc.institution + ' - ' + acc.name}"></option>
+                <option th:each="card : ${cards}" th:value="${card.id}" th:text="${card.name + ' (*' + card.lastFourDigits + ')'}"></option>
+            </select>
+            <input type="date" name="date" th:value="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white text-sm" />
+            <button type="submit" class="w-full h-11 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold text-sm cursor-pointer">Salvar Despesa</button>
+        </form>
+    </div>
+</div>
+
+<!-- Income Modal -->
+<div id="incomeModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+        <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+            <h2 class="text-base font-bold text-white">Adicionar Renda Mensal</h2>
+            <button type="button" onclick="closeModal('incomeModal')" class="text-slate-400 hover:text-white cursor-pointer">&times;</button>
+        </div>
+        <form method="post" action="/transactions/add" class="space-y-3">
+            <input type="hidden" name="type" value="INCOME" />
+            <input type="hidden" name="paymentMethod" value="TRANSFER" />
+            <input type="text" name="amount" required placeholder="Valor da renda (ex: 5000,00)" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-emerald-400 font-mono font-bold" />
+            <input type="text" name="description" required value="Salário mensal líquido" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white text-sm" />
+            <select name="category" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white text-sm">
+                <option value="SALARIO">Salário (CLT / PJ)</option>
+                <option value="FREELANCE">Freelance / Serviços</option>
+                <option value="INVESTIMENTOS">Investimentos & Dividendos</option>
+                <option value="ALUGUEL">Aluguel / Renda Passiva</option>
+                <option value="RENDA_EXTRA">Renda Extra / Bônus</option>
+                <option value="OUTROS">Outras Entradas</option>
+            </select>
+            <select name="accountId" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white text-sm">
+                <option value="carteira-padrao">Carteira Principal</option>
+                <option th:each="acc : ${accounts}" th:value="${acc.id}" th:text="${acc.institution + ' - ' + acc.name}"></option>
+            </select>
+            <input type="date" name="date" th:value="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white text-sm" />
+            <button type="submit" class="w-full h-11 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm cursor-pointer">Confirmar Renda</button>
+        </form>
+    </div>
+</div>
+
+<!-- Bank / Card Modal -->
+<div id="bankModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+        <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+            <h2 class="text-base font-bold text-white">Adicionar Cartão de Crédito</h2>
+            <button type="button" onclick="closeModal('bankModal')" class="text-slate-400 hover:text-white cursor-pointer">&times;</button>
+        </div>
+        <form method="post" action="/cards/add" class="space-y-3">
+            <input type="text" name="institution" required placeholder="Banco (ex: Nubank, Itaú)" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white text-sm" />
+            <input type="text" name="name" required placeholder="Nome do cartão (ex: Nubank Ultravioleta)" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white text-sm" />
+            <input type="text" name="limitAmount" required placeholder="Limite total (ex: 5000,00)" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-sm" />
+            <input type="text" name="lastFourDigits" maxlength="4" value="8492" placeholder="4 últimos dígitos" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-sm" />
+            <button type="submit" class="w-full h-11 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-sm cursor-pointer">Salvar Cartão</button>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Goal Modal (fixed category lock) -->
+<div id="goalModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+        <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+            <h2 id="goalModalTitle" class="text-base font-bold text-white">Ajustar Meta</h2>
+            <button type="button" onclick="closeModal('goalModal')" class="text-slate-400 hover:text-white cursor-pointer">&times;</button>
+        </div>
+        <form method="post" action="/goals/save" class="space-y-3">
+            <input type="hidden" id="goalIdInput" name="id" />
+            <input type="hidden" id="goalCatInput" name="category" />
+            <div class="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60 text-xs font-semibold text-white">
+                Categoria: <span id="goalCatLabel"></span>
+            </div>
+            <input type="text" id="goalLimitInput" name="monthlyLimit" required class="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-white font-mono font-bold" />
+            <input type="number" id="goalThresholdInput" name="alertThreshold" min="50" max="95" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white text-sm" />
+            <button type="submit" class="w-full h-11 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-sm cursor-pointer">Atualizar Limite</button>
+        </form>
+    </div>
+</div>
+
+<!-- Security Center Modal -->
+<div id="securityModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+        <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+            <h2 class="text-base font-bold text-white">Central de Segurança</h2>
+            <button type="button" onclick="closeModal('securityModal')" class="text-slate-400 hover:text-white cursor-pointer">&times;</button>
+        </div>
+        <form method="post" action="/security/lock">
+            <input type="hidden" name="locked" value="true" />
+            <button type="submit" class="w-full h-11 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 font-bold text-xs cursor-pointer">
+                Bloquear Tela Agora (PIN / Biometria)
+            </button>
+        </form>
+        <form method="post" action="/reset" onsubmit="return confirm('Deseja zerar o aplicativo? Todos os cartões, contas e lançamentos serão apagados.')">
+            <button type="submit" class="w-full h-11 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 font-bold text-xs cursor-pointer">
+                Zerar App (Começar do Zero)
+            </button>
+        </form>
+    </div>
+</div>
+
+<script>
+    lucide.createIcons();
+
+    function openModal(id) {
+        document.getElementById(id).classList.remove('hidden');
+    }
+    function closeModal(id) {
+        document.getElementById(id).classList.add('hidden');
+    }
+    function openEditGoalModal(btn) {
+        document.getElementById('goalIdInput').value = btn.dataset.id;
+        document.getElementById('goalCatInput').value = btn.dataset.cat;
+        document.getElementById('goalCatLabel').textContent = btn.dataset.label;
+        document.getElementById('goalModalTitle').textContent = 'Meta: ' + btn.dataset.label;
+        document.getElementById('goalLimitInput').value = btn.dataset.limit;
+        document.getElementById('goalThresholdInput').value = btn.dataset.threshold;
+        openModal('goalModal');
+    }
+    function toggleFrameMode() {
+        const frame = document.getElementById('appFrame');
+        const statusBar = document.getElementById('phoneStatusBar');
+        if (frame.classList.contains('max-w-md')) {
+            frame.classList.remove('max-w-md', 'md:rounded-[40px]');
+            frame.classList.add('max-w-5xl', 'md:rounded-3xl');
+            statusBar.classList.add('hidden');
+        } else {
+            frame.classList.add('max-w-md', 'md:rounded-[40px]');
+            frame.classList.remove('max-w-5xl', 'md:rounded-3xl');
+            statusBar.classList.remove('hidden');
+        }
+    }
+</script>
+</body>
+</html>
